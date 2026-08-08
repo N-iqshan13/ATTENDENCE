@@ -1,0 +1,965 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#F6F4EF">
+<title>Attendance · ECE III-A</title>
+<style>
+  :root{
+    --bg:#F6F4EF; --card:#FFFFFF; --ink:#23221E; --muted:#6B675E;
+    --line:#E7E3D9; --line-soft:#EFECE4;
+    --green:#2F6B4F; --green-soft:#E4EEE8;
+    --red:#B3402F;   --red-soft:#F7E4E0;
+    --amber:#9A6B15; --amber-soft:#F6ECD9;
+    --grey:#6B675E;  --grey-soft:#ECEAE4;
+    --radius:14px;
+    --shadow:0 1px 2px rgba(35,34,30,.05), 0 4px 14px rgba(35,34,30,.05);
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent}
+  html{font-size:16px}
+  body{
+    margin:0; background:var(--bg); color:var(--ink);
+    font-family:ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    line-height:1.5; padding-bottom:calc(76px + env(safe-area-inset-bottom));
+  }
+  button{font:inherit; color:inherit; background:none; border:none; padding:0; cursor:pointer}
+  button:focus-visible, select:focus-visible, input:focus-visible{outline:2px solid var(--green); outline-offset:2px; border-radius:6px}
+  select,input[type=number],input[type=text]{
+    font:inherit; color:var(--ink); background:#fff; border:1px solid var(--line);
+    border-radius:10px; padding:10px 12px; width:100%;
+  }
+  .wrap{max-width:640px; margin:0 auto; padding:0 14px}
+  .apphead{padding:18px 14px 6px}
+  .apphead h1{font-size:1.15rem; margin:0; letter-spacing:.01em}
+  .apphead .sub{color:var(--muted); font-size:.82rem; margin-top:2px}
+  main section{display:none}
+  main section.active{display:block}
+  .card{background:var(--card); border:1px solid var(--line); border-radius:var(--radius); box-shadow:var(--shadow); margin:12px 0; overflow:hidden}
+  .muted{color:var(--muted)}
+  h2.screen{font-size:.8rem; text-transform:uppercase; letter-spacing:.08em; color:var(--muted); margin:18px 2px 4px}
+
+  /* ---------- week nav ---------- */
+  .weeknav{display:flex; align-items:center; justify-content:space-between; gap:8px; margin:10px 0 2px}
+  .weeknav .label{font-weight:600}
+  .weeknav .label small{display:block; font-weight:400; color:var(--muted); font-size:.78rem}
+  .navbtn{width:44px; height:44px; display:grid; place-items:center; border:1px solid var(--line); border-radius:12px; background:#fff; transition:background .15s}
+  .navbtn:active{background:var(--line-soft)}
+  .todaybtn{border:1px solid var(--line); background:#fff; border-radius:999px; padding:8px 14px; font-size:.85rem; transition:background .15s}
+  .legend{font-size:.75rem; color:var(--muted); margin:6px 2px 0}
+
+  /* ---------- day card ---------- */
+  .dayhead{display:flex; align-items:center; gap:8px; padding:12px 14px; border-bottom:1px solid var(--line-soft); flex-wrap:wrap}
+  .dayhead .dname{font-weight:700}
+  .dayhead .ddate{color:var(--muted); font-size:.85rem}
+  .badge{font-size:.72rem; font-weight:600; border-radius:999px; padding:3px 9px}
+  .badge.pend{background:var(--amber-soft); color:var(--amber)}
+  .badge.today{background:var(--green-soft); color:var(--green)}
+  .badge.hol{background:var(--grey-soft); color:var(--grey)}
+  .dayactions{margin-left:auto; display:flex; gap:8px}
+  .chip{border:1px solid var(--line); border-radius:999px; padding:8px 12px; font-size:.8rem; background:#fff; min-height:36px; transition:background .15s, color .15s, border-color .15s}
+  .chip:active{background:var(--line-soft)}
+  .chip.on{background:var(--grey); color:#fff; border-color:var(--grey)}
+  .chip.allp{color:var(--green); border-color:#CBDDD3}
+  .chip:disabled{opacity:.4; cursor:default}
+
+  .hourrow{display:flex; align-items:center; gap:10px; padding:9px 12px 9px 14px; border-bottom:1px solid var(--line-soft)}
+  .hourrow:last-child{border-bottom:none}
+  .hourrow .time{font-size:.72rem; color:var(--muted); width:2.6rem; flex:none; text-align:right}
+  .hourrow .bar{width:4px; align-self:stretch; border-radius:2px; flex:none}
+  .hourrow .subj{flex:1; min-width:0}
+  .hourrow .subj .code{font-size:.72rem; color:var(--muted)}
+  .hourrow .subj .name{font-size:.88rem; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+  .day-holiday .hourrow, .day-future .hourrow{opacity:.45}
+  .subjbtn{text-align:left; cursor:pointer}
+  .swico{opacity:.45; vertical-align:-1px; margin-left:4px}
+  .chgtag{color:var(--amber); font-weight:600}
+  .hourrow.freerow .name{color:var(--muted); font-weight:400; font-style:italic}
+  .addclass{font-size:.75rem; color:var(--green); border:1px dashed #BCD4C8; border-radius:9px; padding:7px 10px; min-height:36px; flex:none; transition:background .15s}
+  .addclass:active{background:var(--green-soft)}
+  .swapsel{flex:1; min-width:0; padding:8px 10px; font-size:.85rem}
+  .qswap{margin-top:14px; text-align:left}
+  .qswap label{display:block; font-size:.78rem; color:var(--muted); margin-bottom:5px}
+  .seg{display:flex; gap:5px; flex:none}
+  .seg button{
+    width:42px; height:42px; border-radius:11px; border:1px solid var(--line);
+    font-weight:700; font-size:.85rem; background:#fff; color:var(--muted);
+    transition:background .15s, color .15s, border-color .15s;
+  }
+  .seg button:disabled{cursor:default}
+  .seg .p.on{background:var(--green); border-color:var(--green); color:#fff}
+  .seg .a.on{background:var(--red); border-color:var(--red); color:#fff}
+  .seg .c.on{background:var(--grey); border-color:var(--grey); color:#fff}
+
+  /* ---------- stats ---------- */
+  .statcard{padding:14px}
+  .statcard .toprow{display:flex; align-items:baseline; gap:10px; flex-wrap:wrap}
+  .statcard .pct{font-size:1.9rem; font-weight:800; letter-spacing:-.02em}
+  .statcard.overall .pct{font-size:2.6rem}
+  .statcard .frac{color:var(--muted); font-size:.85rem}
+  .statcard .sname{font-weight:700; font-size:.95rem; display:flex; align-items:center; gap:8px; min-width:0}
+  .dot{width:10px; height:10px; border-radius:50%; flex:none}
+  .track{height:10px; border-radius:999px; background:var(--line-soft); margin:10px 0 8px; overflow:hidden}
+  .fill{height:100%; border-radius:999px; transition:width .3s}
+  .fill.ok{background:var(--green)} .fill.warn{background:#D9A331} .fill.bad{background:var(--red)}
+  .tickwrap{position:relative}
+  .tick{position:absolute; top:-2px; bottom:-2px; width:2px; background:rgba(35,34,30,.35)}
+  .advice{font-size:.85rem}
+  .advice b{font-weight:800}
+  .advice.ok{color:var(--green)} .advice.warn{color:var(--amber)} .advice.bad{color:var(--red)}
+  .pendcard{background:var(--amber-soft); border-color:#EAD9B5; color:var(--amber); padding:12px 14px; font-size:.88rem}
+
+  /* ---------- holidays ---------- */
+  .holrow{display:flex; align-items:center; gap:10px; padding:12px 14px; border-bottom:1px solid var(--line-soft)}
+  .holrow:last-child{border-bottom:none}
+  .holrow .d{font-weight:600}
+  .holrow .rm{margin-left:auto}
+  .empty{padding:26px 14px; text-align:center; color:var(--muted); font-size:.9rem}
+
+  /* ---------- settings ---------- */
+  .setsec{padding:14px}
+  .setsec h3{margin:0 0 8px; font-size:.95rem}
+  .setsec p.hint{margin:2px 0 10px; font-size:.8rem; color:var(--muted)}
+  .throw{display:flex; align-items:center; gap:10px}
+  .throw input{width:90px; text-align:center; font-weight:700}
+  details.dayed{border:1px solid var(--line); border-radius:12px; margin:8px 0; background:#fff}
+  details.dayed summary{padding:11px 14px; font-weight:600; cursor:pointer; list-style:none; display:flex; align-items:center}
+  details.dayed summary::after{content:"▾"; margin-left:auto; color:var(--muted); transition:transform .15s}
+  details.dayed[open] summary::after{transform:rotate(180deg)}
+  .slotrow{display:flex; align-items:center; gap:8px; padding:5px 14px}
+  .slotrow:last-child{padding-bottom:12px}
+  .slotrow .t{width:3.2rem; flex:none; font-size:.78rem; color:var(--muted); text-align:right}
+  .subrow{display:flex; align-items:center; gap:10px; padding:10px 0; border-bottom:1px solid var(--line-soft)}
+  .subrow:last-child{border-bottom:none}
+  .subrow .info{min-width:0; flex:1}
+  .subrow .info .nm{font-weight:600; font-size:.9rem; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+  .subrow .info .cd{font-size:.75rem; color:var(--muted)}
+  .typechip{font-size:.68rem; font-weight:700; text-transform:uppercase; letter-spacing:.05em; padding:2px 8px; border-radius:999px; background:var(--grey-soft); color:var(--grey); flex:none}
+  .iconbtn{width:40px; height:40px; display:grid; place-items:center; border-radius:10px; border:1px solid var(--line); background:#fff; flex:none; transition:background .15s}
+  .iconbtn:active{background:var(--line-soft)}
+  .btn{display:inline-flex; align-items:center; justify-content:center; gap:8px; min-height:44px; padding:10px 16px; border-radius:12px; border:1px solid var(--line); background:#fff; font-weight:600; font-size:.9rem; transition:background .15s}
+  .btn:active{background:var(--line-soft)}
+  .btn.primary{background:var(--green); border-color:var(--green); color:#fff}
+  .btn.danger{color:var(--red); border-color:#E4C2BB}
+  .btnrow{display:flex; gap:10px; flex-wrap:wrap; margin-top:6px}
+
+  /* ---------- today / ask flow ---------- */
+  .livebar{display:flex; align-items:center; gap:12px; padding:12px 14px}
+  .livebar .pct{font-size:1.6rem; font-weight:800; flex:none}
+  .livebar .adv{font-size:.8rem}
+  .qmeta{font-size:.78rem; color:var(--muted)}
+  .qcard{padding:18px 16px; text-align:center}
+  .qcard .qdate{font-size:.82rem; color:var(--muted); margin-top:8px}
+  .qcard .qsub{font-size:1.3rem; font-weight:800; margin:4px 0 2px}
+  .qcard .qcode{font-size:.82rem; color:var(--muted)}
+  .qbtns{display:flex; flex-direction:column; gap:10px; margin-top:16px}
+  .qbtns button{min-height:52px; border-radius:14px; font-weight:700; font-size:1rem; border:1px solid var(--line); background:#fff; transition:background .15s, opacity .15s}
+  .qbtns button:active{opacity:.85}
+  .qbtns .present{background:var(--green); border-color:var(--green); color:#fff}
+  .qbtns .absent{background:var(--red-soft); border-color:#E4C2BB; color:var(--red)}
+  .qbtns .cancel{background:var(--grey-soft); color:var(--grey)}
+  .qsecondary{display:flex; gap:8px; margin-top:12px; justify-content:center; flex-wrap:wrap}
+  .qsecondary button{font-size:.8rem; color:var(--muted); padding:10px 12px; border-radius:10px; min-height:40px}
+  .qsecondary button:active{background:var(--line-soft)}
+  .donecard{padding:28px 16px; text-align:center}
+  .donecard .ic{color:var(--green); margin-bottom:6px}
+  .donecard .ttl{font-size:1.15rem; font-weight:800}
+  .donecard .qmeta{margin-top:6px}
+  .obchoice{display:flex; flex-direction:column; gap:10px; margin-top:8px}
+  .obchoice .btn{text-align:left; justify-content:flex-start; padding:12px 14px}
+  .obchoice small{display:block; font-weight:400; color:var(--muted); font-size:.78rem}
+
+  /* ---------- tab bar ---------- */
+  nav.tabs{
+    position:fixed; left:0; right:0; bottom:0; z-index:50;
+    background:rgba(255,255,255,.96); border-top:1px solid var(--line);
+    padding:6px 8px calc(6px + env(safe-area-inset-bottom));
+    backdrop-filter:blur(8px);
+  }
+  nav.tabs .inner{max-width:640px; margin:0 auto; display:flex}
+  nav.tabs button{
+    flex:1; display:flex; flex-direction:column; align-items:center; gap:2px;
+    padding:6px 0 4px; color:var(--muted); font-size:.68rem; font-weight:600; border-radius:12px;
+    transition:color .15s;
+  }
+  nav.tabs button.on{color:var(--green)}
+  nav.tabs svg{width:23px; height:23px}
+
+  /* ---------- modal ---------- */
+  .overlay{position:fixed; inset:0; background:rgba(35,34,30,.45); z-index:100; display:none; align-items:flex-end; justify-content:center}
+  .overlay.open{display:flex}
+  .sheet{background:#fff; border-radius:18px 18px 0 0; width:100%; max-width:640px; padding:18px 16px calc(18px + env(safe-area-inset-bottom))}
+  .sheet h3{margin:0 0 12px}
+  .field{margin-bottom:12px}
+  .field label{display:block; font-size:.8rem; font-weight:600; margin-bottom:5px}
+  .swatches{display:flex; gap:9px; flex-wrap:wrap}
+  .sw{width:36px; height:36px; border-radius:50%; border:3px solid transparent; transition:border-color .15s}
+  .sw.on{border-color:var(--ink)}
+  @media (min-width:700px){
+    .overlay{align-items:center}
+    .sheet{border-radius:18px}
+  }
+  @media (prefers-reduced-motion:reduce){ *{transition:none !important} }
+</style>
+</head>
+<body>
+
+<header class="apphead wrap">
+  <h1 id="appTitle">Attendance</h1>
+  <div class="sub" id="appSub">B.Tech ECE · Sem III · Sec A</div>
+</header>
+
+<main class="wrap">
+  <section id="view-today" class="active"></section>
+  <section id="view-week"></section>
+  <section id="view-stats"></section>
+  <section id="view-holidays"></section>
+  <section id="view-settings"></section>
+</main>
+
+<nav class="tabs" aria-label="Main">
+  <div class="inner">
+    <button data-tab="today" class="on" aria-label="Mark today">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="4" y="4" width="16" height="17" rx="2"/><path d="M9 4V2.5M15 4V2.5M8.5 13l2.5 2.5 4.5-4.5"/></svg>
+      Mark
+    </button>
+    <button data-tab="week" aria-label="Week marking">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M8 3v4M16 3v4M3 10h18"/></svg>
+      Week
+    </button>
+    <button data-tab="stats" aria-label="Statistics">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 20V10M10 20V4M16 20v-7M21 20H3"/></svg>
+      Stats
+    </button>
+    <button data-tab="holidays" aria-label="Holidays">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M19.1 4.9L17 7M7 17l-2.1 2.1"/></svg>
+      Holidays
+    </button>
+    <button data-tab="settings" aria-label="Settings">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1 1.55V21a2 2 0 1 1-4 0v-.09a1.7 1.7 0 0 0-1-1.55 1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.7 1.7 0 0 0 .34-1.87 1.7 1.7 0 0 0-1.55-1H3a2 2 0 1 1 0-4h.09a1.7 1.7 0 0 0 1.55-1 1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.7 1.7 0 0 0 1.87.34h.09a1.7 1.7 0 0 0 1-1.55V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1 1.55 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.7 1.7 0 0 0-.34 1.87v.09a1.7 1.7 0 0 0 1.55 1H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.55 1z"/></svg>
+      Settings
+    </button>
+  </div>
+</nav>
+
+<div class="overlay" id="subjOverlay">
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="subjModalTitle">
+    <h3 id="subjModalTitle">Edit subject</h3>
+    <div class="field"><label for="sfName">Subject name</label><input type="text" id="sfName" maxlength="60"></div>
+    <div class="field"><label for="sfCode">Short code</label><input type="text" id="sfCode" maxlength="20"></div>
+    <div class="field"><label for="sfType">Type</label>
+      <select id="sfType"><option value="theory">Theory</option><option value="lab">Lab</option></select>
+    </div>
+    <div class="field"><label>Colour</label><div class="swatches" id="sfSwatches"></div></div>
+    <div class="btnrow">
+      <button class="btn primary" data-act="subjSave">Save</button>
+      <button class="btn" data-act="subjCancel">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<div class="overlay" id="obOverlay">
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="obTitle">
+    <h3 id="obTitle">Welcome — set up your timetable</h3>
+    <p class="qmeta" style="margin:0 0 12px">The app asks you hour-by-hour each day and saves instantly. First, where should your timetable come from?</p>
+    <div class="obchoice">
+      <button class="btn primary" data-act="obBuiltin">
+        <span>Use the built-in timetable<small>B.Tech ECE · Sem III · Sec A (Crescent, 2026–27 odd sem)</small></span>
+      </button>
+      <button class="btn" data-act="obUpload">
+        <span>Upload a timetable file from this device<small>A .json file exported from this app (or made for you)</small></span>
+      </button>
+      <button class="btn" data-act="obBlank">
+        <span>Start blank<small>Add your own subjects and hours in Settings</small></span>
+      </button>
+    </div>
+    <input type="file" id="obFile" accept=".json,application/json" style="display:none">
+  </div>
+</div>
+
+<script>
+(() => {
+"use strict";
+const KEY = "attendance-ece3a-v1";
+const HOURS = ["9:00","9:50","11:00","11:50","1:40","2:30","3:20"];
+const DAYN  = ["Mon","Tue","Wed","Thu","Fri"];
+const MON   = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+const PALETTE = ["#3E6FA8","#2F6B4F","#7D5BA6","#C0653A","#B04A5A","#2E8C8C","#8C7A2E","#566573","#B08430","#A65B8C"];
+
+function seedState(){
+  return {
+    threshold: 75,
+    onboarded: false,
+    trackingStart: null,
+    subjects: [
+      {id:"ece2101", code:"ECE 2101", name:"Analog Electronic Circuits",   type:"theory", color:"#3E6FA8"},
+      {id:"ece2102", code:"ECE 2102", name:"Digital Electronics",          type:"theory", color:"#2F6B4F"},
+      {id:"ece2103", code:"ECE 2103", name:"Signals & Systems",            type:"theory", color:"#7D5BA6"},
+      {id:"ece2104", code:"ECE 2104", name:"Data Structures & Algorithms", type:"theory", color:"#C0653A"},
+      {id:"lab56",   code:"ECE 2105/06", name:"AEC Lab / DE Lab",          type:"lab",    color:"#B04A5A"},
+      {id:"lab34",   code:"ECE 2103/04", name:"DSP / NI / VLSI Lab",       type:"lab",    color:"#2E8C8C"},
+      {id:"gee2101", code:"GEE 2101", name:"Numerical Ability & Reasoning",type:"theory", color:"#8C7A2E"},
+      {id:"gee2102", code:"GEE 2102", name:"Indian Constitution",          type:"theory", color:"#566573"},
+      {id:"maex",    code:"MAEX",     name:"Maths Elective (Prob & Stats)",type:"theory", color:"#B08430"},
+      {id:"ssex",    code:"SSEX",     name:"Social Science Elective",      type:"theory", color:"#A65B8C"}
+    ],
+    timetable: [
+      ["lab56","lab56","lab56",null,"ssex","ece2103","gee2101"],   // Mon (11:50 Library)
+      ["ece2102","ece2101","lab34","lab34","maex","maex","ece2104"],// Tue
+      ["ssex","gee2102","ece2102","gee2101","ece2101","lab34","lab34"], // Wed
+      ["ece2101","ece2103","maex","maex","lab56","lab56","lab56"], // Thu
+      ["ece2104","ece2103","ece2102",null,null,"ssex","gee2102"]   // Fri (CA, Prayer)
+    ],
+    sessions: {}   // dateKey -> {holiday:bool, marks:{hour:{s:subjectId, st:"P"|"A"|"C"}}}
+  };
+}
+
+let state;
+try{
+  const raw = localStorage.getItem(KEY);
+  state = raw ? JSON.parse(raw) : seedState();
+  if(!state.subjects || !state.timetable || !state.sessions) state = seedState();
+  else if(raw && state.onboarded === undefined) state.onboarded = true;  // existing users skip onboarding
+}catch(e){ state = seedState(); }
+
+function save(){ localStorage.setItem(KEY, JSON.stringify(state)); }
+function esc(s){ return String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
+function subj(id){ return state.subjects.find(s => s.id === id) || null; }
+
+/* ---------- dates ---------- */
+function dkey(d){ return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); }
+function fromKey(k){ const [y,m,d] = k.split("-").map(Number); return new Date(y, m-1, d); }
+function todayMid(){ const t = new Date(); t.setHours(0,0,0,0); return t; }
+function mondayOf(d){ const x = new Date(d); x.setHours(0,0,0,0); x.setDate(x.getDate() - ((x.getDay()+6)%7)); return x; }
+
+let weekOffset = 0;
+let currentTab = "today";
+let editingSubj = null, pickedColor = PALETTE[0];
+const skippedQ = new Set();   // "date:hour" skipped in this sitting (not persisted)
+let swapOpenKey = null;       // "date:hour" whose subject picker is open in Week view
+
+/* Which subject actually ran in a given hour: recorded mark > per-day substitution > timetable */
+function resolvedSid(sess, wd, h){
+  if(sess && sess.marks && sess.marks[h]) return sess.marks[h].s;
+  if(sess && sess.subs && sess.subs[h]) return sess.subs[h];
+  return state.timetable[wd][h];
+}
+/* Record that a different subject was taught in this period on this specific date */
+function setSub(key, wd, h, sid){
+  const sess = ensureSess(key);
+  if(!sess.subs) sess.subs = {};
+  if(!sid || sid === state.timetable[wd][h]) delete sess.subs[h];
+  else sess.subs[h] = sid;
+  if(sess.marks && sess.marks[h]){
+    const eff = sid || state.timetable[wd][h];
+    if(eff) sess.marks[h].s = eff;
+    else delete sess.marks[h];   // reverted an extra class to free: drop its mark
+  }
+  noteStart(key); save();
+}
+
+/* ---------- core maths ---------- */
+function computeStats(){
+  const per = {};
+  for(const sess of Object.values(state.sessions)){
+    if(sess.holiday) continue;
+    for(const m of Object.values(sess.marks || {})){
+      if(m.st === "C") continue;                 // cancelled: excluded entirely
+      const p = per[m.s] || (per[m.s] = {att:0, cond:0});
+      p.cond++;
+      if(m.st === "P") p.att++;
+    }
+  }
+  return per;
+}
+function advice(att, cond, T){
+  if(cond === 0) return {cls:"", html:"No classes recorded yet."};
+  const pct = att/cond*100;
+  if(pct >= T - 1e-9){
+    const n = Math.max(0, Math.floor(att*100/T - cond + 1e-9));
+    return {cls:"ok", html:"You can miss <b>"+n+"</b> more hour"+(n===1?"":"s")+" and stay at "+fmtT(T)+"%."};
+  }
+  if(T >= 100) return {cls:"bad", html:"A 100% target can no longer be reached once an hour is missed — every future absence keeps it out of reach."};
+  const m = Math.ceil((T*cond - 100*att)/(100 - T) - 1e-9);
+  return {cls:"bad", html:"Attend the next <b>"+m+"</b> hour"+(m===1?"":"s")+" without missing any to reach "+fmtT(T)+"%."};
+}
+function fmtT(t){ return (Math.round(t*10)/10).toString().replace(/\.0$/,""); }
+function barCls(pct, T){ return pct < T - 1e-9 ? "bad" : (pct < T + 5 ? "warn" : "ok"); }
+
+function pendingForDate(key, wd){
+  const sess = state.sessions[key];
+  if(sess && sess.holiday) return 0;
+  let n = 0;
+  for(let h = 0; h < 7; h++){
+    if(sess && sess.marks && sess.marks[h]) continue;
+    if((sess && sess.subs && sess.subs[h]) || state.timetable[wd][h]) n++;
+  }
+  return n;
+}
+function pendingTotal(){
+  if(!state.trackingStart) return 0;
+  let d = fromKey(state.trackingStart);
+  const today = todayMid();
+  let total = 0;
+  while(d < today){
+    const wd = (d.getDay()+6)%7;
+    if(wd < 5) total += pendingForDate(dkey(d), wd);
+    d.setDate(d.getDate()+1);
+  }
+  return total;
+}
+
+/* ---------- week view ---------- */
+function renderWeek(){
+  const mon = mondayOf(new Date());
+  mon.setDate(mon.getDate() + weekOffset*7);
+  const fri = new Date(mon); fri.setDate(fri.getDate()+4);
+  const today = todayMid();
+  const label = mon.getDate()+" "+MON[mon.getMonth()]+" – "+fri.getDate()+" "+MON[fri.getMonth()]+" "+fri.getFullYear();
+
+  let html = `
+    <div class="weeknav">
+      <button class="navbtn" data-act="prevWeek" aria-label="Previous week">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M15 5l-7 7 7 7"/></svg>
+      </button>
+      <div class="label" style="text-align:center">${label}
+        <small>${weekOffset===0 ? "This week" : (weekOffset===-1 ? "Last week" : (weekOffset===1 ? "Next week" : Math.abs(weekOffset)+" weeks "+(weekOffset<0?"ago":"ahead")))}</small>
+      </div>
+      <button class="navbtn" data-act="nextWeek" aria-label="Next week">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M9 5l7 7-7 7"/></svg>
+      </button>
+    </div>
+    ${weekOffset!==0 ? '<div style="text-align:center;margin:4px 0"><button class="todaybtn" data-act="goToday">Back to this week</button></div>' : ""}
+    <p class="legend">P = present · A = absent · C = class cancelled · leave blank if not yet known.<br>Period changed? Tap the subject name to pick what was actually taught.</p>`;
+
+  for(let i = 0; i < 5; i++){
+    const d = new Date(mon); d.setDate(d.getDate()+i);
+    const key = dkey(d);
+    const sess = state.sessions[key] || {};
+    const isFuture = d > today;
+    const isToday = d.getTime() === today.getTime();
+    const isHol = !!sess.holiday;
+    const pend = (!isFuture && !isHol) ? pendingForDate(key, i) : 0;
+
+    let rows = "";
+    for(let h = 0; h < 7; h++){
+      const mark = sess.marks && sess.marks[h];
+      const sid = resolvedSid(sess, i, h);
+      const canEdit = !isFuture && !isHol;
+      const rowKey = key+":"+h;
+
+      if(swapOpenKey === rowKey && canEdit){
+        // inline subject picker for this period
+        const ttSid = state.timetable[i][h];
+        let opts = `<option value="__close">— cancel —</option>`;
+        if(!ttSid) opts += `<option value="">— no class (free) —</option>`;
+        opts += state.subjects.map(su => `<option value="${su.id}" ${su.id===sid?"selected":""}>${esc(su.code)} — ${esc(su.name)}</option>`).join("");
+        rows += `
+          <div class="hourrow">
+            <span class="time">${HOURS[h]}</span>
+            <span class="bar" style="background:var(--amber)"></span>
+            <select class="swapsel" data-act="swapPick" data-d="${key}" data-h="${h}" data-i="${i}" aria-label="Subject taught at ${HOURS[h]}">${opts}</select>
+          </div>`;
+        continue;
+      }
+
+      if(!sid){
+        if(!canEdit) continue;   // free hour on holiday/future days: nothing to show
+        rows += `
+          <div class="hourrow freerow">
+            <span class="time">${HOURS[h]}</span>
+            <span class="bar" style="background:var(--line)"></span>
+            <span class="subj"><span class="name">Free period</span></span>
+            <button class="addclass" data-act="swapOpen" data-d="${key}" data-h="${h}">+ Class held?</button>
+          </div>`;
+        continue;
+      }
+
+      const s = subj(sid);
+      const nm = s ? s.name : "(removed subject)";
+      const cd = s ? s.code : "";
+      const col = s ? s.color : "#999";
+      const st = mark ? mark.st : null;
+      const dis = canEdit ? "" : "disabled";
+      const changed = sess.subs && sess.subs[h];
+      const inner = `<span class="code">${esc(cd)}${changed ? ' · <span class="chgtag">changed</span>' : ''}${canEdit ? '<svg class="swico" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M7 16V4M7 4L3 8M7 4l4 4M17 8v12M17 20l4-4M17 20l-4-4"/></svg>' : ''}</span><br class="sr"><span class="name">${esc(nm)}</span>`;
+      const subjEl = canEdit
+        ? `<button class="subj subjbtn" data-act="swapOpen" data-d="${key}" data-h="${h}" aria-label="Change subject taught at ${HOURS[h]}">${inner}</button>`
+        : `<span class="subj">${inner}</span>`;
+      rows += `
+        <div class="hourrow">
+          <span class="time">${HOURS[h]}</span>
+          <span class="bar" style="background:${col}"></span>
+          ${subjEl}
+          <span class="seg" role="group" aria-label="${esc(nm)} ${HOURS[h]}">
+            <button class="p ${st==="P"?"on":""}" ${dis} data-act="mark" data-d="${key}" data-h="${h}" data-s="${sid}" data-st="P" aria-label="Present">P</button>
+            <button class="a ${st==="A"?"on":""}" ${dis} data-act="mark" data-d="${key}" data-h="${h}" data-s="${sid}" data-st="A" aria-label="Absent">A</button>
+            <button class="c ${st==="C"?"on":""}" ${dis} data-act="mark" data-d="${key}" data-h="${h}" data-s="${sid}" data-st="C" aria-label="Cancelled">C</button>
+          </span>
+        </div>`;
+    }
+    if(!rows) rows = `<div class="empty">No classes scheduled.</div>`;
+
+    html += `
+      <div class="card ${isHol?"day-holiday":""} ${isFuture?"day-future":""}">
+        <div class="dayhead">
+          <span class="dname">${DAYN[i]}</span>
+          <span class="ddate">${d.getDate()} ${MON[d.getMonth()]}</span>
+          ${isToday ? '<span class="badge today">Today</span>' : ""}
+          ${isHol ? '<span class="badge hol">Holiday — excluded</span>' : ""}
+          ${pend > 0 && !isToday ? `<span class="badge pend">${pend} unmarked</span>` : ""}
+          <span class="dayactions">
+            <button class="chip allp" data-act="allPresent" data-d="${key}" data-i="${i}" ${(isFuture||isHol)?"disabled":""}>All present</button>
+            <button class="chip ${isHol?"on":""}" data-act="holiday" data-d="${key}" ${isFuture?"disabled":""}>Holiday</button>
+          </span>
+        </div>
+        ${rows}
+      </div>`;
+  }
+  document.getElementById("view-week").innerHTML = html;
+}
+
+/* ---------- today / ask flow ---------- */
+function buildQueue(){
+  const items = [];
+  const today = todayMid();
+  let start = state.trackingStart ? fromKey(state.trackingStart) : new Date(today);
+  if(start > today) start = new Date(today);
+  const d = new Date(start);
+  while(d <= today){
+    const wd = (d.getDay()+6)%7;
+    if(wd < 5){
+      const key = dkey(d);
+      const sess = state.sessions[key];
+      if(!(sess && sess.holiday)){
+        for(let h = 0; h < 7; h++){
+          if(sess && sess.marks && sess.marks[h]) continue;
+          const sid = (sess && sess.subs && sess.subs[h]) || state.timetable[wd][h];
+          if(sid) items.push({key, h, sid, wd});
+        }
+      }
+    }
+    d.setDate(d.getDate()+1);
+  }
+  return items;
+}
+function renderToday(){
+  const T = state.threshold;
+  const per = computeStats();
+  let att = 0, cond = 0;
+  for(const p of Object.values(per)){ att += p.att; cond += p.cond; }
+  const pct = cond ? att/cond*100 : 0;
+  const ad = advice(att, cond, T);
+  let html = `
+    <div class="card livebar">
+      <span class="pct">${cond ? (Math.round(pct*10)/10).toFixed(1)+"%" : "—"}</span>
+      <span style="min-width:0">
+        <span class="qmeta">Overall · ${att}/${cond} hrs · target ${fmtT(T)}%</span><br>
+        <span class="adv advice ${ad.cls}">${ad.html}</span>
+      </span>
+    </div>`;
+
+  const queue = buildQueue();
+  const next = queue.find(it => !skippedQ.has(it.key+":"+it.h));
+
+  if(next){
+    const s = subj(next.sid);
+    const d = fromKey(next.key);
+    const isToday = next.key === dkey(todayMid());
+    const dl = isToday ? "Today" : DAYN[next.wd]+" · "+d.getDate()+" "+MON[d.getMonth()];
+    const sp = per[next.sid];
+    const subLine = (sp && sp.cond)
+      ? esc(s ? s.code : "")+" so far: "+(Math.round(sp.att/sp.cond*1000)/10).toFixed(1)+"% ("+sp.att+"/"+sp.cond+" hrs)"
+      : "First recorded hour for this subject";
+    html += `
+      <div class="card qcard">
+        <div class="qmeta">${queue.length} hour${queue.length===1?"":"s"} waiting to be marked</div>
+        <div class="qdate">${dl} · ${HOURS[next.h]}</div>
+        <div class="qsub" style="color:${s ? s.color : "inherit"}">${esc(s ? s.name : "(removed subject)")}</div>
+        <div class="qcode">${esc(s ? s.code : "")} — were you in class?</div>
+        <div class="qbtns">
+          <button class="present" data-act="qmark" data-d="${next.key}" data-h="${next.h}" data-s="${next.sid}" data-st="P">Present</button>
+          <button class="absent" data-act="qmark" data-d="${next.key}" data-h="${next.h}" data-s="${next.sid}" data-st="A">Absent</button>
+          <button class="cancel" data-act="qmark" data-d="${next.key}" data-h="${next.h}" data-s="${next.sid}" data-st="C">Class cancelled</button>
+        </div>
+        <div class="qsecondary">
+          <button data-act="qskip" data-k="${next.key}:${next.h}">Skip for now</button>
+          <button data-act="qholiday" data-d="${next.key}">${isToday ? "Today" : "That day"} was a holiday</button>
+        </div>
+        <div class="qswap">
+          <label for="qswapsel">Period changed? Pick the subject that was actually taught:</label>
+          <select id="qswapsel" data-act="qswapsel" data-d="${next.key}" data-h="${next.h}" data-i="${next.wd}">
+            ${state.subjects.map(su => `<option value="${su.id}" ${su.id===next.sid?"selected":""}>${esc(su.code)} — ${esc(su.name)}</option>`).join("")}
+          </select>
+        </div>
+        <div class="qmeta" style="margin-top:12px">${subLine}</div>
+      </div>`;
+  }else{
+    const skippedLeft = queue.length;
+    html += `
+      <div class="card donecard">
+        <div class="ic"><svg width="42" height="42" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><path d="M8 12.5l2.7 2.7L16.5 9"/></svg></div>
+        <div class="ttl">All caught up</div>
+        <div class="qmeta">${skippedLeft ? skippedLeft+" skipped hour"+(skippedLeft===1?"":"s")+" still unmarked — you can find them in the Week tab." : "Every scheduled hour up to today is marked. Come back after your next class."}</div>
+      </div>`;
+  }
+  html += `<p class="legend">Marks save instantly. Use the Week tab to review or correct any day, and Stats for the full subject-wise breakdown.</p>`;
+  document.getElementById("view-today").innerHTML = html;
+}
+
+/* ---------- stats view ---------- */
+function statBlock(title, colorDot, att, cond, T, big){
+  const pct = cond ? att/cond*100 : 0;
+  const ad = advice(att, cond, T);
+  const cls = cond ? barCls(pct, T) : "ok";
+  return `
+    <div class="card statcard ${big?"overall":""}">
+      <div class="sname">${colorDot ? `<span class="dot" style="background:${colorDot}"></span>` : ""}${esc(title)}</div>
+      <div class="toprow">
+        <span class="pct">${cond ? (Math.round(pct*10)/10).toFixed(1)+"%" : "—"}</span>
+        <span class="frac">${att} attended / ${cond} conducted</span>
+      </div>
+      <div class="tickwrap">
+        <div class="track"><div class="fill ${cls}" style="width:${cond?Math.min(100,pct):0}%"></div></div>
+        <div class="tick" style="left:${Math.min(100,T)}%"></div>
+      </div>
+      <div class="advice ${ad.cls}">${ad.html}</div>
+    </div>`;
+}
+function renderStats(){
+  const T = state.threshold;
+  const per = computeStats();
+  let att = 0, cond = 0;
+  for(const p of Object.values(per)){ att += p.att; cond += p.cond; }
+
+  const pend = pendingTotal();
+  let html = `<h2 class="screen">Overall · target ${fmtT(T)}%</h2>`;
+  if(pend > 0) html += `<div class="card pendcard">⚠ ${pend} hour${pend===1?"":"s"} on past days ${pend===1?"is":"are"} still unmarked — they are not counted anywhere yet. Mark them in the Week tab.</div>`;
+  html = html.replace("⚠ ", "");   // keep text clean, no emoji icons
+  html += statBlock("All subjects combined", null, att, cond, T, true);
+
+  html += `<h2 class="screen">By subject</h2>`;
+  const rows = state.subjects
+    .map(s => ({s, d: per[s.id] || {att:0, cond:0}}))
+    .sort((a,b) => {
+      const pa = a.d.cond ? a.d.att/a.d.cond : 2, pb = b.d.cond ? b.d.att/b.d.cond : 2;
+      return pa - pb;
+    });
+  for(const r of rows) html += statBlock(r.s.code+" — "+r.s.name, r.s.color, r.d.att, r.d.cond, T, false);
+  document.getElementById("view-stats").innerHTML = html;
+}
+
+/* ---------- holidays view ---------- */
+function renderHolidays(){
+  const keys = Object.keys(state.sessions).filter(k => state.sessions[k].holiday).sort();
+  let html = `<h2 class="screen">Days marked as holiday</h2><div class="card">`;
+  if(keys.length === 0){
+    html += `<div class="empty">No holidays marked yet.<br>Use the “Holiday” button on any day in the Week tab.</div>`;
+  }else{
+    for(const k of keys){
+      const d = fromKey(k);
+      const wd = (d.getDay()+6)%7;
+      html += `
+        <div class="holrow">
+          <span class="d">${DAYN[wd]||"?"} · ${d.getDate()} ${MON[d.getMonth()]} ${d.getFullYear()}</span>
+          <button class="btn rm" data-act="unholiday" data-d="${k}">Undo</button>
+        </div>`;
+    }
+  }
+  html += `</div><p class="legend">Holiday hours are excluded from every calculation — they never count as absence.</p>`;
+  document.getElementById("view-holidays").innerHTML = html;
+}
+
+/* ---------- settings view ---------- */
+function renderSettings(){
+  const T = state.threshold;
+  let subjOpts = state.subjects.map(s => `<option value="${s.id}">${esc(s.code)} — ${esc(s.name)}</option>`).join("");
+
+  let ttHtml = "";
+  for(let i = 0; i < 5; i++){
+    let slots = "";
+    for(let h = 0; h < 7; h++){
+      slots += `
+        <div class="slotrow">
+          <span class="t">${HOURS[h]}</span>
+          <select data-act="ttchange" data-i="${i}" data-h="${h}" aria-label="${DAYN[i]} ${HOURS[h]}">
+            <option value="">— free hour —</option>${subjOpts}
+          </select>
+        </div>`;
+    }
+    ttHtml += `<details class="dayed" ${i===0?"open":""}><summary>${DAYN[i]}</summary>${slots}</details>`;
+  }
+
+  let subjHtml = "";
+  for(const s of state.subjects){
+    subjHtml += `
+      <div class="subrow">
+        <span class="dot" style="background:${s.color}"></span>
+        <span class="info"><span class="nm">${esc(s.name)}</span><br><span class="cd">${esc(s.code)}</span></span>
+        <span class="typechip">${s.type}</span>
+        <button class="iconbtn" data-act="subjEdit" data-id="${s.id}" aria-label="Edit ${esc(s.name)}">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>
+        </button>
+        <button class="iconbtn" data-act="subjDel" data-id="${s.id}" aria-label="Delete ${esc(s.name)}">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 11v6M14 11v6"/></svg>
+        </button>
+      </div>`;
+  }
+
+  document.getElementById("view-settings").innerHTML = `
+    <div class="card setsec">
+      <h3>Attendance target</h3>
+      <p class="hint">Every number on the Stats tab recomputes instantly when you change this.</p>
+      <div class="throw">
+        <input type="number" id="thInput" min="1" max="100" step="0.5" value="${T}" aria-label="Attendance threshold percent">
+        <span>% minimum required</span>
+      </div>
+    </div>
+    <div class="card setsec">
+      <h3>Timetable</h3>
+      <p class="hint">Editing the timetable only changes how future days are generated — hours you already marked are kept exactly as recorded.</p>
+      ${ttHtml}
+    </div>
+    <div class="card setsec">
+      <h3>Subjects</h3>
+      ${subjHtml}
+      <div class="btnrow"><button class="btn" data-act="subjAdd">+ Add subject</button></div>
+    </div>
+    <div class="card setsec">
+      <h3>Data</h3>
+      <p class="hint">Data is stored only in this browser (localStorage). Export a backup regularly.</p>
+      <div class="btnrow">
+        <button class="btn" data-act="export">Export JSON</button>
+        <button class="btn" data-act="importPick">Import JSON</button>
+        <button class="btn danger" data-act="reset">Reset semester…</button>
+      </div>
+      <input type="file" id="importFile" accept=".json,application/json" style="display:none">
+    </div>`;
+
+  // set current select values
+  document.querySelectorAll('[data-act="ttchange"]').forEach(sel => {
+    sel.value = state.timetable[+sel.dataset.i][+sel.dataset.h] || "";
+  });
+  document.getElementById("thInput").addEventListener("change", e => {
+    let v = parseFloat(e.target.value);
+    if(isNaN(v)) v = 75;
+    v = Math.min(100, Math.max(1, v));
+    e.target.value = v;
+    state.threshold = v; save();
+  });
+  document.getElementById("importFile").addEventListener("change", onImportFile);
+}
+
+/* ---------- subject modal ---------- */
+function openSubjModal(id){
+  editingSubj = id;
+  const s = id ? subj(id) : null;
+  document.getElementById("subjModalTitle").textContent = s ? "Edit subject" : "Add subject";
+  document.getElementById("sfName").value = s ? s.name : "";
+  document.getElementById("sfCode").value = s ? s.code : "";
+  document.getElementById("sfType").value = s ? s.type : "theory";
+  pickedColor = s ? s.color : PALETTE[state.subjects.length % PALETTE.length];
+  const sw = document.getElementById("sfSwatches");
+  sw.innerHTML = PALETTE.map(c => `<button type="button" class="sw ${c===pickedColor?"on":""}" style="background:${c}" data-act="pickColor" data-c="${c}" aria-label="Colour ${c}"></button>`).join("");
+  document.getElementById("subjOverlay").classList.add("open");
+}
+function closeSubjModal(){ document.getElementById("subjOverlay").classList.remove("open"); editingSubj = null; }
+function saveSubjModal(){
+  const name = document.getElementById("sfName").value.trim();
+  const code = document.getElementById("sfCode").value.trim();
+  const type = document.getElementById("sfType").value;
+  if(!name){ alert("Please enter a subject name."); return; }
+  if(editingSubj){
+    const s = subj(editingSubj);
+    s.name = name; s.code = code || name.slice(0,10); s.type = type; s.color = pickedColor;
+  }else{
+    const id = "s" + Date.now().toString(36);
+    state.subjects.push({id, name, code: code || name.slice(0,10), type, color: pickedColor});
+  }
+  save(); closeSubjModal(); renderSettings();
+}
+function deleteSubj(id){
+  const used = Object.values(state.sessions).some(sess => Object.values(sess.marks||{}).some(m => m.s === id));
+  if(used){ alert("This subject has attendance records, so it can't be deleted.\nRemove it from the timetable instead — past records stay counted."); return; }
+  const s = subj(id);
+  if(!confirm("Delete “"+(s?s.name:id)+"” and clear it from the timetable?")) return;
+  state.subjects = state.subjects.filter(x => x.id !== id);
+  state.timetable.forEach(day => day.forEach((v,h) => { if(v === id) day[h] = null; }));
+  save(); renderSettings();
+}
+
+/* ---------- data ops ---------- */
+function doExport(){
+  const blob = new Blob([JSON.stringify(state, null, 2)], {type:"application/json"});
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "attendance-backup-" + dkey(new Date()) + ".json";
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+}
+function applyImport(data){
+  if(!Array.isArray(data.subjects) || !Array.isArray(data.timetable)) throw new Error("bad shape");
+  state = {
+    threshold: typeof data.threshold === "number" ? data.threshold : 75,
+    onboarded: true,
+    trackingStart: data.trackingStart || null,
+    subjects: data.subjects,
+    timetable: data.timetable,
+    sessions: data.sessions || {}
+  };
+  save(); renderAll();
+}
+function onImportFile(e){
+  const f = e.target.files[0];
+  if(!f) return;
+  const r = new FileReader();
+  r.onload = () => {
+    try{ applyImport(JSON.parse(r.result)); alert("Import successful."); }
+    catch(err){ alert("That file doesn't look like a valid timetable/backup file."); }
+  };
+  r.readAsText(f);
+  e.target.value = "";
+}
+function doReset(){
+  if(!confirm("Reset semester?\n\nThis clears ALL marked attendance and holidays. The timetable and subjects are kept.")) return;
+  if(!confirm("Really sure? This cannot be undone (export a backup first if in doubt).")) return;
+  state.sessions = {}; state.trackingStart = null;
+  save(); renderAll();
+}
+
+/* ---------- actions ---------- */
+function ensureSess(key){ return state.sessions[key] || (state.sessions[key] = {holiday:false, marks:{}}); }
+function noteStart(key){ if(!state.trackingStart || key < state.trackingStart) state.trackingStart = key; }
+
+document.addEventListener("click", e => {
+  const el = e.target.closest("[data-act]");
+  if(!el) return;
+  const act = el.dataset.act;
+
+  if(act === "qmark"){
+    const {d, h, s, st} = el.dataset;
+    const sess = ensureSess(d);
+    if(!sess.marks) sess.marks = {};
+    sess.marks[h] = {s, st};
+    noteStart(d); save(); renderToday();
+  }
+  else if(act === "qskip"){ skippedQ.add(el.dataset.k); renderToday(); }
+  else if(act === "swapOpen"){ swapOpenKey = el.dataset.d+":"+el.dataset.h; renderWeek(); }
+  else if(act === "qholiday"){
+    const sess = ensureSess(el.dataset.d);
+    sess.holiday = true;
+    noteStart(el.dataset.d); save(); renderToday();
+  }
+  else if(act === "obBuiltin"){ state.onboarded = true; save(); renderAll(); }
+  else if(act === "obUpload"){ document.getElementById("obFile").click(); }
+  else if(act === "obBlank"){
+    state.subjects = [];
+    state.timetable = [0,1,2,3,4].map(() => [null,null,null,null,null,null,null]);
+    state.sessions = {}; state.trackingStart = null; state.onboarded = true;
+    save(); renderAll(); setTab("settings");
+  }
+  else if(act === "mark"){
+    const {d, h, s, st} = el.dataset;
+    const sess = ensureSess(d);
+    if(sess.holiday) return;
+    if(!sess.marks) sess.marks = {};
+    const cur = sess.marks[h];
+    if(cur && cur.st === st) delete sess.marks[h];
+    else sess.marks[h] = {s, st};
+    noteStart(d); save(); renderWeek();
+  }
+  else if(act === "allPresent"){
+    const key = el.dataset.d, i = +el.dataset.i;
+    const sess = ensureSess(key);
+    if(sess.holiday) return;
+    if(!sess.marks) sess.marks = {};
+    for(let h = 0; h < 7; h++){
+      const sid = resolvedSid(sess, i, h);
+      if(sid) sess.marks[h] = {s: sid, st:"P"};
+    }
+    noteStart(key); save(); renderWeek();
+  }
+  else if(act === "holiday"){
+    const key = el.dataset.d;
+    const sess = ensureSess(key);
+    sess.holiday = !sess.holiday;          // marks are preserved and restored on undo
+    noteStart(key); save(); renderWeek();
+  }
+  else if(act === "unholiday"){ state.sessions[el.dataset.d].holiday = false; save(); renderHolidays(); }
+  else if(act === "prevWeek"){ weekOffset--; renderWeek(); }
+  else if(act === "nextWeek"){ weekOffset++; renderWeek(); }
+  else if(act === "goToday"){ weekOffset = 0; renderWeek(); }
+  else if(act === "subjAdd"){ openSubjModal(null); }
+  else if(act === "subjEdit"){ openSubjModal(el.dataset.id); }
+  else if(act === "subjDel"){ deleteSubj(el.dataset.id); }
+  else if(act === "subjSave"){ saveSubjModal(); }
+  else if(act === "subjCancel"){ closeSubjModal(); }
+  else if(act === "pickColor"){
+    pickedColor = el.dataset.c;
+    document.querySelectorAll("#sfSwatches .sw").forEach(b => b.classList.toggle("on", b.dataset.c === pickedColor));
+  }
+  else if(act === "export"){ doExport(); }
+  else if(act === "importPick"){ document.getElementById("importFile").click(); }
+  else if(act === "reset"){ doReset(); }
+});
+
+document.addEventListener("change", e => {
+  const tt = e.target.closest('[data-act="ttchange"]');
+  if(tt){
+    state.timetable[+tt.dataset.i][+tt.dataset.h] = tt.value || null;
+    save();
+    return;
+  }
+  const sw = e.target.closest('[data-act="swapPick"]');
+  if(sw){
+    if(sw.value !== "__close") setSub(sw.dataset.d, +sw.dataset.i, +sw.dataset.h, sw.value || null);
+    swapOpenKey = null;
+    renderWeek();
+    return;
+  }
+  const qs = e.target.closest('[data-act="qswapsel"]');
+  if(qs){
+    setSub(qs.dataset.d, +qs.dataset.i, +qs.dataset.h, qs.value || null);
+    renderToday();
+  }
+});
+
+document.getElementById("subjOverlay").addEventListener("click", e => {
+  if(e.target.id === "subjOverlay") closeSubjModal();
+});
+
+/* ---------- tabs ---------- */
+function setTab(name){
+  currentTab = name;
+  document.querySelectorAll("nav.tabs button").forEach(b => b.classList.toggle("on", b.dataset.tab === name));
+  document.querySelectorAll("main section").forEach(s => s.classList.toggle("active", s.id === "view-"+name));
+  if(name === "today") renderToday();
+  if(name === "week") renderWeek();
+  if(name === "stats") renderStats();
+  if(name === "holidays") renderHolidays();
+  if(name === "settings") renderSettings();
+  window.scrollTo(0,0);
+}
+document.querySelectorAll("nav.tabs button").forEach(btn => btn.addEventListener("click", () => setTab(btn.dataset.tab)));
+
+document.getElementById("obFile").addEventListener("change", e => {
+  const f = e.target.files[0];
+  if(!f) return;
+  const r = new FileReader();
+  r.onload = () => {
+    try{ applyImport(JSON.parse(r.result)); }
+    catch(err){ alert("That file doesn't look like a valid timetable/backup file. Ask for a .json exported from this app."); }
+  };
+  r.readAsText(f);
+  e.target.value = "";
+});
+
+function renderAll(){
+  renderToday(); renderWeek(); renderStats(); renderHolidays(); renderSettings();
+  document.getElementById("obOverlay").classList.toggle("open", !state.onboarded);
+}
+renderAll();
+})();
+</script>
+</body>
+</html>

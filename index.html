@@ -195,6 +195,15 @@
   .swatches{display:flex; gap:9px; flex-wrap:wrap}
   .sw{width:36px; height:36px; border-radius:50%; border:3px solid transparent; transition:border-color .15s}
   .sw.on{border-color:var(--ink)}
+  .sheet textarea{
+    width:100%; min-height:150px; padding:10px 12px; resize:vertical;
+    font-family:ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size:.78rem; line-height:1.45; color:var(--ink);
+    background:#fff; border:1px solid var(--line); border-radius:10px;
+    white-space:pre; overflow:auto;
+  }
+  a.btn{text-decoration:none; color:var(--ink)}
+  a.btn.primary{color:#fff}
   @media (min-width:700px){
     .overlay{align-items:center}
     .sheet{border-radius:18px}
@@ -274,6 +283,22 @@
       </button>
     </div>
     <input type="file" id="obFile" accept=".json,application/json" style="display:none">
+  </div>
+</div>
+
+<div class="overlay" id="expOverlay">
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="expTitle">
+    <h3 id="expTitle">Backup</h3>
+    <p class="qmeta" style="margin:0 0 12px">A download should have started. If nothing happened, this page is somewhere that blocks downloads — tap the link, or copy the text and paste it into a note or file.</p>
+    <div class="btnrow" style="margin-bottom:12px">
+      <a class="btn primary" id="expLink" download>Download .json</a>
+      <button class="btn" id="expCopyBtn" data-act="expCopy">Copy to clipboard</button>
+    </div>
+    <div class="field">
+      <label for="expText">Backup contents</label>
+      <textarea id="expText" readonly spellcheck="false"></textarea>
+    </div>
+    <div class="btnrow"><button class="btn" data-act="expClose">Close</button></div>
   </div>
 </div>
 
@@ -789,13 +814,48 @@ function deleteSubj(id){
 }
 
 /* ---------- data ops ---------- */
+let exportURL = null;
 function doExport(){
-  const blob = new Blob([JSON.stringify(state, null, 2)], {type:"application/json"});
+  const json = JSON.stringify(state, null, 2);
+  const name = "attendance-backup-" + dkey(new Date()) + ".json";
+  const url  = URL.createObjectURL(new Blob([json], {type:"application/json"}));
+
   const a = document.createElement("a");
-  a.href = URL.createObjectURL(blob);
-  a.download = "attendance-backup-" + dkey(new Date()) + ".json";
+  a.href = url;
+  a.download = name;
   a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+
+  /* A download the page starts itself is blocked in sandboxed viewers, and it
+     fails silently — no error, nothing saved. So always show the backup as
+     text too, with a link the user taps, and never lose the data behind a
+     button that quietly did nothing. */
+  const link = document.getElementById("expLink");
+  link.href = url;
+  link.download = name;
+  document.getElementById("expText").value = json;
+  document.getElementById("expCopyBtn").textContent = "Copy to clipboard";
+  document.getElementById("expOverlay").classList.add("open");
+
+  if(exportURL) URL.revokeObjectURL(exportURL);
+  exportURL = url;
+}
+function closeExportModal(){
+  document.getElementById("expOverlay").classList.remove("open");
+  if(exportURL){ URL.revokeObjectURL(exportURL); exportURL = null; }
+}
+function copyExport(){
+  const ta  = document.getElementById("expText");
+  const btn = document.getElementById("expCopyBtn");
+  const done = ok => { btn.textContent = ok ? "Copied \u2713" : "Press and hold the text to copy"; };
+  ta.focus();
+  ta.setSelectionRange(0, ta.value.length);
+  let legacy = false;
+  try { legacy = document.execCommand("copy"); } catch(err){ legacy = false; }
+  if(navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(ta.value).then(() => done(true), () => done(legacy));
+  } else {
+    done(legacy);
+  }
 }
 function applyImport(data){
   if(!Array.isArray(data.subjects) || !Array.isArray(data.timetable)) throw new Error("bad shape");
@@ -899,6 +959,8 @@ document.addEventListener("click", e => {
     document.querySelectorAll("#sfSwatches .sw").forEach(b => b.classList.toggle("on", b.dataset.c === pickedColor));
   }
   else if(act === "export"){ doExport(); }
+  else if(act === "expCopy"){ copyExport(); }
+  else if(act === "expClose"){ closeExportModal(); }
   else if(act === "importPick"){ document.getElementById("importFile").click(); }
   else if(act === "reset"){ doReset(); }
 });
@@ -926,6 +988,10 @@ document.addEventListener("change", e => {
 
 document.getElementById("subjOverlay").addEventListener("click", e => {
   if(e.target.id === "subjOverlay") closeSubjModal();
+});
+
+document.getElementById("expOverlay").addEventListener("click", e => {
+  if(e.target.id === "expOverlay") closeExportModal();
 });
 
 /* ---------- tabs ---------- */
